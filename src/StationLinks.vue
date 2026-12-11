@@ -88,7 +88,7 @@ dialog {
       showexport
       showdatepicker
       :features="lineaFeatures"
-      :forecast-latlon="`${latitude},${longitude}`"
+      :forecast="JSON.stringify({ latlong: `${latitude},${longitude}` })"
     />
   </dialog>
   <ul>
