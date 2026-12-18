@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed, shallowRef } from "vue";
+import { computed } from "vue";
 import AppTitle from "./AppTitle.vue";
 import AppLoading from "./AppLoading.vue";
 import StationList from "./StationList.vue";
 import WeatherSummary from "./WeatherSummary.vue";
 import AltitudeChart from "./AltitudeChart.vue";
-import { useFetch } from "@vueuse/core";
+import { computedAsync, useFetch } from "@vueuse/core";
 import { params } from "./params.ts";
 import { type Bulletin, bulletinURL, shiftDate, today } from "./bulletin.ts";
 import { toStation, withBulletin } from "./station.ts";
-import { loadMicroRegions, type MicroRegionLookup } from "./regions.ts";
+import { loadMicroRegions } from "./regions.ts";
 import { relativeTime } from "./number.ts";
 
 const { data, isFetching, isFinished, error, response } = useFetch(
@@ -32,8 +32,7 @@ const bulletins = computed(() =>
 );
 
 // point-in-polygon lookup is done once per station, bulletin assignment on every bulletin change
-const microRegionAt = shallowRef<MicroRegionLookup>();
-loadMicroRegions().then((lookup) => (microRegionAt.value = lookup));
+const microRegionAt = computedAsync(loadMicroRegions);
 const baseStations = computed(() =>
   (data.value?.features ?? []).map((f) => toStation(f, microRegionAt.value)),
 );
