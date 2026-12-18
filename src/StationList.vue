@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, toRef } from "vue";
+import { useSorted } from "@vueuse/core";
 import StationEntry from "./StationEntry.vue";
 import BulletinHeader from "./BulletinHeader.vue";
 import type { Station } from "./station.ts";
@@ -37,25 +38,19 @@ const sortKey = computed<SortKey>({
   get: () => (params.sort && params.sort in SORT ? (params.sort as SortKey) : "LWD-Region"),
   set: (v) => (params.sort = v === "LWD-Region" ? "" : v),
 });
-const groupByBulletin = computed({
-  get: () => params.group === "bulletin",
-  set: (v) => (params.group = v ? "bulletin" : ""),
-});
-const query = computed({
-  get: () => params.q ?? "",
-  set: (v) => (params.q = v),
-});
-const hintsOnly = computed({
-  get: () => !!params.hints,
-  set: (v) => (params.hints = v ? "1" : ""),
-});
-const hideOutdated = computed({
-  get: () => !!params.outdated,
-  set: (v) => (params.outdated = v ? "hide" : ""),
-});
+/** Boolean view option stored as `?key=value` */
+const flag = (key: "group" | "hints" | "outdated", value: string) =>
+  computed({
+    get: () => params[key] === value,
+    set: (v: boolean) => (params[key] = v ? value : ""),
+  });
+const groupByBulletin = flag("group", "bulletin");
+const hintsOnly = flag("hints", "1");
+const hideOutdated = flag("outdated", "hide");
+const query = toRef(params, "q");
 
 const filtered = computed(() => {
-  const q = query.value.trim().toLowerCase();
+  const q = (query.value ?? "").trim().toLowerCase();
   return props.stations.filter(
     (s) =>
       (!q ||
@@ -71,9 +66,7 @@ const filtered = computed(() => {
   );
 });
 
-const sorted = computed(() =>
-  [...filtered.value].sort((a, b) => SORT[sortKey.value](a, b) || b.latitude - a.latitude),
-);
+const sorted = useSorted(filtered, (a, b) => SORT[sortKey.value](a, b) || b.latitude - a.latitude);
 
 const groups = computed(() => {
   if (!groupByBulletin.value) return [{ bulletin: undefined, stations: sorted.value }];
