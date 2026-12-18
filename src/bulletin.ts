@@ -153,10 +153,3 @@ export function newAvaTimesURL(date: string, regionID: string): string {
   const p = new URLSearchParams({ date, region: regionID });
   return `https://eaws-bulletin-map.legner.me/new-ava-times.html?${p}`;
 }
-
-export async function fetchBulletins(date: string): Promise<Bulletin[]> {
-  const response = await fetch(bulletinURL(date));
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-  const json: { bulletins: Bulletin[] } = await response.json();
-  return json.bulletins;
-}

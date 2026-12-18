@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watchEffect } from "vue";
+import { computed, shallowRef } from "vue";
 import AppTitle from "./AppTitle.vue";
 import AppLoading from "./AppLoading.vue";
 import StationList from "./StationList.vue";
@@ -7,7 +7,7 @@ import WeatherSummary from "./WeatherSummary.vue";
 import AltitudeChart from "./AltitudeChart.vue";
 import { useFetch } from "@vueuse/core";
 import { params } from "./params.ts";
-import { type Bulletin, bulletinURL, fetchBulletins, shiftDate, today } from "./bulletin.ts";
+import { type Bulletin, bulletinURL, shiftDate, today } from "./bulletin.ts";
 import { toStation, withBulletin } from "./station.ts";
 import { loadMicroRegions, type MicroRegionLookup } from "./regions.ts";
 import { relativeTime } from "./number.ts";
@@ -18,20 +18,18 @@ const { data, isFetching, isFinished, error, response } = useFetch(
 const lastModified = computed(() => response.value?.headers.get("Last-Modified"));
 
 const date = computed(() => params.date || today());
-const bulletins = ref<Bulletin[]>([]);
-const bulletinError = ref<string>();
-watchEffect(async () => {
-  const d = date.value;
-  bulletinError.value = undefined;
-  try {
-    const result = await fetchBulletins(d);
-    if (d === date.value) bulletins.value = result;
-  } catch (e) {
-    if (d !== date.value) return;
-    bulletins.value = [];
-    bulletinError.value = `No bulletin for ${d}: ${e instanceof Error ? e.message : e}`;
-  }
-});
+// refetches (aborting any pending request) whenever the date changes
+const {
+  data: bulletinData,
+  error: bulletinError,
+  statusCode: bulletinStatus,
+} = useFetch(
+  computed(() => bulletinURL(date.value)),
+  { refetch: true },
+).json<{ bulletins: Bulletin[] }>();
+const bulletins = computed(() =>
+  bulletinError.value ? [] : (bulletinData.value?.bulletins ?? []),
+);
 
 // point-in-polygon lookup is done once per station, bulletin assignment on every bulletin change
 const microRegionAt = shallowRef<MicroRegionLookup>();
@@ -71,7 +69,12 @@ function setDate(d: string) {
         >{{ date }}</a
       >&nbsp;<a href="#" @click.prevent="setDate(shiftDate(date, +1))" title="next day">›</a>
       <template v-if="bulletins.length"> – {{ bulletins.length }} danger regions.</template>
-      <span v-if="bulletinError" class="error"> {{ bulletinError }}</span>
+      <span v-if="bulletinError" class="error">
+        No bulletin for {{ date }}:
+        {{
+          bulletinStatus && bulletinStatus >= 400 ? `HTTP ${bulletinStatus}` : bulletinError
+        }}</span
+      >
     </p>
     <p v-if="isFinished">
       Data &copy;
