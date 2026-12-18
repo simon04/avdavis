@@ -33,9 +33,15 @@ declare namespace Geo {
     LT_MAX?: number;
     LT_MIN?: number;
     LT?: number;
+    N6?: number;
+    N24?: number;
+    N48?: number;
+    N72?: number;
     name: string;
     OFT?: number;
     operator: string;
+    operatorLink?: string;
+    Beobachtungsbeginn?: string;
     plot: string;
     RH?: number;
     TD?: number;

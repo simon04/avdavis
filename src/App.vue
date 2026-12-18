@@ -1,14 +1,47 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, shallowRef, watchEffect } from "vue";
 import AppTitle from "./AppTitle.vue";
 import AppLoading from "./AppLoading.vue";
 import StationList from "./StationList.vue";
 import { useFetch } from "@vueuse/core";
+import { params } from "./params.ts";
+import { type Bulletin, bulletinURL, fetchBulletins, shiftDate, today } from "./bulletin.ts";
+import { toStation, withBulletin } from "./station.ts";
+import { loadMicroRegions, type MicroRegionLookup } from "./regions.ts";
+import { relativeTime } from "./number.ts";
 
-const { data, isFetching, isFinished, error, response } = useFetch<Geo.FeatureCollection>(
+const { data, isFetching, isFinished, error, response } = useFetch(
   "https://wiski.tirol.gv.at/lawine/produkte/ogd.geojson",
-).json();
+).json<Geo.FeatureCollection>();
 const lastModified = computed(() => response.value?.headers.get("Last-Modified"));
+
+const date = computed(() => params.date || today());
+const bulletins = ref<Bulletin[]>([]);
+const bulletinError = ref<string>();
+watchEffect(async () => {
+  const d = date.value;
+  bulletinError.value = undefined;
+  try {
+    const result = await fetchBulletins(d);
+    if (d === date.value) bulletins.value = result;
+  } catch (e) {
+    if (d !== date.value) return;
+    bulletins.value = [];
+    bulletinError.value = `No bulletin for ${d}: ${e instanceof Error ? e.message : e}`;
+  }
+});
+
+// point-in-polygon lookup is done once per station, bulletin assignment on every bulletin change
+const microRegionAt = shallowRef<MicroRegionLookup>();
+loadMicroRegions().then((lookup) => (microRegionAt.value = lookup));
+const baseStations = computed(() =>
+  (data.value?.features ?? []).map((f) => toStation(f, microRegionAt.value)),
+);
+const stations = computed(() => baseStations.value.map((s) => withBulletin(s, bulletins.value)));
+
+function setDate(d: string) {
+  params.date = d === today() ? "" : d;
+}
 </script>
 
 <template>
@@ -22,9 +55,21 @@ const lastModified = computed(() => response.value?.headers.get("Last-Modified")
       The data is ready:
       <span>{{ data?.features?.length }} stations loaded.</span>
       <span v-if="lastModified">
-        Last updated on
-        {{ new Date(lastModified).toLocaleString("sv") }}.
+        Last updated
+        <time :datetime="new Date(lastModified).toISOString()" :title="lastModified">{{
+          relativeTime(new Date(lastModified))
+        }}</time
+        >.
       </span>
+    </p>
+    <p v-if="isFinished">
+      Avalanche bulletin of
+      <a href="#" @click.prevent="setDate(shiftDate(date, -1))" title="previous day">‹</a>&nbsp;<a
+        :href="bulletinURL(date)"
+        >{{ date }}</a
+      >&nbsp;<a href="#" @click.prevent="setDate(shiftDate(date, +1))" title="next day">›</a>
+      <template v-if="bulletins.length"> – {{ bulletins.length }} danger regions.</template>
+      <span v-if="bulletinError" class="error"> {{ bulletinError }}</span>
     </p>
     <p v-if="isFinished">
       Data &copy;
@@ -33,6 +78,8 @@ const lastModified = computed(() => response.value?.headers.get("Last-Modified")
       <a href="https://www.data.gv.at/katalog/dataset/bb43170b-30fb-48aa-893f-51c60d27056f">
         data.tirol.gv.at
       </a>
+      –
+      <a href="https://avalanche.report/">avalanche.report</a>
       –
       <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
     </p>
@@ -44,9 +91,11 @@ const lastModified = computed(() => response.value?.headers.get("Last-Modified")
       –
       <a href="https://www.gnu.org/licenses/gpl-3.0-standalone.html">GPL 3.0</a>
     </p>
-    <hr />
-    <StationList v-if="data?.features" :features="data.features" />
-    <p v-if="error" style="color: red">{error.message}</p>
+    <template v-if="stations.length">
+      <hr />
+      <StationList :stations="stations" :date="date" />
+    </template>
+    <p v-if="error" class="error">{{ error.message ?? error }}</p>
   </main>
 </template>
 
@@ -57,5 +106,8 @@ main {
   padding: 1em;
   max-width: 1024px;
   margin: 0 auto;
+}
+.error {
+  color: red;
 }
 </style>

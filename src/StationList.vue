@@ -1,49 +1,72 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed } from "vue";
 import StationEntry from "./StationEntry.vue";
-import { useSorted } from "@vueuse/core";
+import type { Station } from "./station.ts";
+import { LEVELS } from "./bulletin.ts";
+import { params } from "./params.ts";
 
 const props = defineProps<{
-  features: Geo.Feature[];
+  stations: Station[];
+  date: string;
 }>();
 
-const sort = {
-  "LWD-Region": (a: Geo.Feature, b: Geo.Feature) =>
-    a.properties["LWD-Region"].localeCompare(b.properties["LWD-Region"]),
-  Name: (a: Geo.Feature, b: Geo.Feature) => a.properties.name.localeCompare(b.properties.name),
-  "Snow height": (a: Geo.Feature, b: Geo.Feature) =>
-    (b.properties.HS ?? 0) - (a.properties.HS ?? 0),
-  Δ24h: (a: Geo.Feature, b: Geo.Feature) => (b.properties.HSD24 ?? 0) - (a.properties.HSD24 ?? 0),
-  Δ48h: (a: Geo.Feature, b: Geo.Feature) => (b.properties.HSD48 ?? 0) - (a.properties.HSD48 ?? 0),
-  Δ72h: (a: Geo.Feature, b: Geo.Feature) => (b.properties.HSD72 ?? 0) - (a.properties.HSD72 ?? 0),
-  "Air temperature": (a: Geo.Feature, b: Geo.Feature) =>
-    (b.properties.LT ?? 0) - (a.properties.LT ?? 0),
-  Wind: (a: Geo.Feature, b: Geo.Feature) => (b.properties.WG ?? 0) - (a.properties.WG ?? 0),
-};
+type Compare = (a: Station, b: Station) => number;
+const desc =
+  (key: keyof Geo.Properties): Compare =>
+  (a, b) =>
+    ((b.feature.properties[key] as number) ?? -Infinity) -
+    ((a.feature.properties[key] as number) ?? -Infinity);
+const level = (s: Station) => (s.danger ? LEVELS[s.danger].level : -1);
 
-const sortKey = ref<keyof typeof sort>("LWD-Region");
+const SORT = {
+  "LWD-Region": (a, b) => a.region.localeCompare(b.region),
+  Name: (a, b) => a.name.localeCompare(b.name),
+  Altitude: (a, b) => b.altitude - a.altitude,
+  Danger: (a, b) => level(b) - level(a),
+  "Snow height": desc("HS"),
+  Δ24h: desc("HSD24"),
+  Δ48h: desc("HSD48"),
+  Δ72h: desc("HSD72"),
+  "Air temperature": desc("LT"),
+  Wind: desc("WG"),
+} satisfies Record<string, Compare>;
+type SortKey = keyof typeof SORT;
 
-const sortedFeatures = useSorted(
-  props.features,
-  (a, b) => sort[sortKey.value](a, b) || b.geometry.coordinates[1]! - a.geometry.coordinates[1]!,
+const sortKey = computed<SortKey>({
+  get: () => (params.sort && params.sort in SORT ? (params.sort as SortKey) : "LWD-Region"),
+  set: (v) => (params.sort = v === "LWD-Region" ? "" : v),
+});
+const sorted = computed(() =>
+  [...props.stations].sort((a, b) => SORT[sortKey.value](a, b) || b.latitude - a.latitude),
 );
 </script>
 
-<style>
-a.sort:nth-of-type(n + 2)::before {
-  content: " | ";
+<template>
+  <div class="controls">
+    <div>
+      Sort by:
+      <template v-for="(_, key, i) in SORT" :key="key">
+        {{ i ? " | " : "" }}
+        <a href="#" :class="{ active: key === sortKey }" @click.prevent="sortKey = key">
+          {{ key }}
+        </a>
+      </template>
+    </div>
+  </div>
+  <ul>
+    <StationEntry v-for="station in sorted" :key="station.id" :station="station" :date="date" />
+  </ul>
+</template>
+
+<style scoped>
+.controls > div {
+  margin: 0.5em 0;
+}
+a.active {
+  font-weight: bold;
+  text-decoration: none;
 }
 ul {
   padding: 0;
 }
 </style>
-
-<template>
-  Sort by:
-  <a v-for="(_, key) in sort" :key="key" @click.prevent="sortKey = key" href="#" class="sort">
-    {{ key }}
-  </a>
-  <ul>
-    <StationEntry v-for="feature in sortedFeatures" :key="feature.id" :feature="feature" />
-  </ul>
-</template>
