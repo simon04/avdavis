@@ -5,12 +5,11 @@ import AppLoading from "./AppLoading.vue";
 import StationList from "./StationList.vue";
 import WeatherSummary from "./WeatherSummary.vue";
 import AltitudeChart from "./AltitudeChart.vue";
-import { computedAsync, useFetch } from "@vueuse/core";
-import { params } from "./params.ts";
+import { computedAsync, formatTimeAgo, useFetch } from "@vueuse/core";
+import { now, params } from "./params.ts";
 import { type Bulletin, bulletinURL, shiftDate, today } from "./bulletin.ts";
 import { toStation, withBulletin } from "./station.ts";
 import { loadMicroRegions } from "./regions.ts";
-import { relativeTime } from "./number.ts";
 
 const { data, isFetching, isFinished, error, response } = useFetch(
   "https://wiski.tirol.gv.at/lawine/produkte/ogd.geojson",
@@ -56,7 +55,7 @@ function setDate(d: string) {
       <span v-if="lastModified">
         Last updated
         <time :datetime="new Date(lastModified).toISOString()" :title="lastModified">{{
-          relativeTime(new Date(lastModified))
+          formatTimeAgo(new Date(lastModified), {}, now)
         }}</time
         >.
       </span>

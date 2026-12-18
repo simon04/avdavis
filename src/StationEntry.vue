@@ -2,7 +2,9 @@
 import { computed } from "vue";
 import StationLinks from "./StationLinks.vue";
 import DangerBadge from "./DangerBadge.vue";
-import { compassPoint, format, relativeTime } from "./number.ts";
+import { formatTimeAgo } from "@vueuse/core";
+import { compassPoint, format } from "./number.ts";
+import { now } from "./params.ts";
 import { formatElevation, newAvaTimesURL, PROBLEMS } from "./bulletin.ts";
 import type { Station } from "./station.ts";
 
@@ -138,7 +140,9 @@ const regionName = computed(
 
     <div v-if="measured" class="muted" :class="{ stale: outdated }">
       measured
-      <time :datetime="properties.date" :title="properties.date">{{ relativeTime(measured) }}</time>
+      <time :datetime="properties.date" :title="properties.date">{{
+        formatTimeAgo(measured, {}, now)
+      }}</time>
     </div>
   </li>
 </template>
