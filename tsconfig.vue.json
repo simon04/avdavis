@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.app.json",
+  "contentMappers": [{ "package": "@vue/content-mapper" }],
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.vue.tsbuildinfo"
+  }
+}
