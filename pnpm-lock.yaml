@@ -125,7 +125,7 @@ importers:
         specifier: ^15.1.0
         version: 15.1.0(vue@3.6.0-rc.18(typescript@6.0.3))
       vue:
-        specifier: ^3.6.0-rc.18
+        specifier: ^3.6.0-rc.19
         version: 3.6.0-rc.18(typescript@6.0.3)
     devDependencies:
       '@vitejs/plugin-vue':
