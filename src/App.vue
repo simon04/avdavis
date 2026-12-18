@@ -3,6 +3,7 @@ import { computed, ref, shallowRef, watchEffect } from "vue";
 import AppTitle from "./AppTitle.vue";
 import AppLoading from "./AppLoading.vue";
 import StationList from "./StationList.vue";
+import WeatherSummary from "./WeatherSummary.vue";
 import { useFetch } from "@vueuse/core";
 import { params } from "./params.ts";
 import { type Bulletin, bulletinURL, fetchBulletins, shiftDate, today } from "./bulletin.ts";
@@ -92,6 +93,8 @@ function setDate(d: string) {
       <a href="https://www.gnu.org/licenses/gpl-3.0-standalone.html">GPL 3.0</a>
     </p>
     <template v-if="stations.length">
+      <hr />
+      <WeatherSummary :stations="stations" />
       <hr />
       <StationList :stations="stations" :date="date" />
     </template>
