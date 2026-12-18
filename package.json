@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@albina-euregio/linea": "^9.7.0",
+    "@eaws/micro-regions": "^9.5.0",
     "@vueuse/core": "^15.1.0",
     "vue": "^3.6.0-rc.19"
   },
